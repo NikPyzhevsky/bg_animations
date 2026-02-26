@@ -39,6 +39,8 @@ type BackgroundPreset = {
 type BackgroundProps = {
   height: number;
   progress: number;
+  tiltX: number;
+  tiltY: number;
   width: number;
 };
 
@@ -96,6 +98,8 @@ function mixBand(from: BandPreset, to: BandPreset, t: number, width: number, hei
 export const SkiaOnboardingBackground = memo(function SkiaOnboardingBackground({
   height,
   progress,
+  tiltX,
+  tiltY,
   width,
 }: BackgroundProps) {
   const maxIndex = PRESETS.length - 1;
@@ -112,6 +116,15 @@ export const SkiaOnboardingBackground = memo(function SkiaOnboardingBackground({
   const accentGlow = mixCircle(fromPreset.accentGlow, toPreset.accentGlow, t, width, height);
   const band = mixBand(fromPreset.band, toPreset.band, t, width, height);
 
+  const largeParallaxX = tiltX * 0.5;
+  const largeParallaxY = tiltY * 0.5;
+  const coreParallaxX = tiltX * 1.1;
+  const coreParallaxY = tiltY * 1.1;
+  const accentParallaxX = tiltX * 1.4;
+  const accentParallaxY = tiltY * 1.4;
+  const bandParallaxX = tiltX * 0.8;
+  const bandParallaxY = tiltY * 0.6;
+
   return (
     <Canvas style={StyleSheet.absoluteFill}>
       <Rect color="#260600" x={0} y={0} width={width} height={height} />
@@ -125,15 +138,19 @@ export const SkiaOnboardingBackground = memo(function SkiaOnboardingBackground({
       </Rect>
 
       <Group opacity={largeGlow.alpha}>
-        <Circle cx={largeGlow.cx} cy={largeGlow.cy} r={largeGlow.r} color="#FF4E0A">
+        <Circle
+          cx={largeGlow.cx + largeParallaxX}
+          cy={largeGlow.cy + largeParallaxY}
+          r={largeGlow.r}
+          color="#FF4E0A">
           <BlurMask blur={largeGlow.blur} style="normal" />
         </Circle>
       </Group>
 
       <Group opacity={band.alpha}>
         <RoundedRect
-          x={band.x}
-          y={band.y}
+          x={band.x + bandParallaxX}
+          y={band.y + bandParallaxY}
           width={band.width}
           height={band.height}
           r={band.r}
@@ -143,13 +160,21 @@ export const SkiaOnboardingBackground = memo(function SkiaOnboardingBackground({
       </Group>
 
       <Group opacity={accentGlow.alpha}>
-        <Circle cx={accentGlow.cx} cy={accentGlow.cy} r={accentGlow.r} color="#FF5A10">
+        <Circle
+          cx={accentGlow.cx + accentParallaxX}
+          cy={accentGlow.cy + accentParallaxY}
+          r={accentGlow.r}
+          color="#FF5A10">
           <BlurMask blur={accentGlow.blur} style="normal" />
         </Circle>
       </Group>
 
       <Group opacity={coreGlow.alpha}>
-        <Circle cx={coreGlow.cx} cy={coreGlow.cy} r={coreGlow.r} color="#F7E26D">
+        <Circle
+          cx={coreGlow.cx + coreParallaxX}
+          cy={coreGlow.cy + coreParallaxY}
+          r={coreGlow.r}
+          color="#F7E26D">
           <BlurMask blur={coreGlow.blur} style="normal" />
         </Circle>
       </Group>

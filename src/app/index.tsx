@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { runOnJS, SensorType, useAnimatedReaction, useAnimatedSensor } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SkiaOnboardingBackground } from '@/components/onboarding/skia-onboarding-background';
@@ -99,7 +100,30 @@ export default function OnboardingScreen() {
   const flatListRef = useRef<FlatList<Slide>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [scrollX, setScrollX] = useState(0);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const lastSlide = SLIDES.length - 1;
+  const rotationSensor = useAnimatedSensor(SensorType.ROTATION, { interval: 16 });
+
+  const updateTilt = useCallback((pitch: number, roll: number) => {
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+    setTilt({
+      x: clamp(roll * 12, -12, 12),
+      y: clamp(-pitch * 8, -8, 8),
+    });
+  }, []);
+
+  useAnimatedReaction(
+    () => {
+      const { pitch = 0, roll = 0 } = rotationSensor.sensor.value;
+      return { pitch, roll };
+    },
+    (value, prev) => {
+      if (!prev || Math.abs(value.pitch - prev.pitch) > 0.01 || Math.abs(value.roll - prev.roll) > 0.01) {
+        runOnJS(updateTilt)(value.pitch, value.roll);
+      }
+    },
+    [updateTilt]
+  );
 
   const scrollToIndex = useCallback((index: number) => {
     flatListRef.current?.scrollToIndex({ animated: true, index });
@@ -138,7 +162,13 @@ export default function OnboardingScreen() {
   return (
     <View style={styles.container}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <SkiaOnboardingBackground height={height} progress={width > 0 ? scrollX / width : 0} width={width} />
+        <SkiaOnboardingBackground
+          height={height}
+          progress={width > 0 ? scrollX / width : 0}
+          tiltX={tilt.x}
+          tiltY={tilt.y}
+          width={width}
+        />
       </View>
 
       <FlatList
