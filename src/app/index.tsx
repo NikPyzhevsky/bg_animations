@@ -18,7 +18,6 @@ type Slide = {
   description: string;
   id: string;
   title: string;
-  variant: number;
 };
 
 const SLIDES: Slide[] = [
@@ -26,19 +25,16 @@ const SLIDES: Slide[] = [
     id: '01',
     title: 'Enable Efficient\nTeamwork',
     description: 'Create a culture of clarity, creativity,\nand connection across every project.',
-    variant: 0,
   },
   {
     id: '02',
     title: 'Organize Work\nWith Clarity',
     description: 'Track priorities, reduce noise,\nand keep your team focused on outcomes.',
-    variant: 1,
   },
   {
     id: '03',
     title: 'Ship Faster\nTogether',
     description: 'Coordinate across design, product,\nand engineering in one clear flow.',
-    variant: 2,
   },
 ];
 
@@ -102,6 +98,7 @@ export default function OnboardingScreen() {
   const { height, width } = useWindowDimensions();
   const flatListRef = useRef<FlatList<Slide>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [scrollX, setScrollX] = useState(0);
   const lastSlide = SLIDES.length - 1;
 
   const scrollToIndex = useCallback((index: number) => {
@@ -117,6 +114,10 @@ export default function OnboardingScreen() {
     },
     [lastSlide, width]
   );
+
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setScrollX(event.nativeEvent.contentOffset.x);
+  }, []);
 
   const handlePrimaryPress = useCallback(() => {
     if (activeIndex < lastSlide) {
@@ -136,6 +137,10 @@ export default function OnboardingScreen() {
 
   return (
     <View style={styles.container}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <SkiaOnboardingBackground height={height} progress={width > 0 ? scrollX / width : 0} width={width} />
+      </View>
+
       <FlatList
         ref={flatListRef}
         data={SLIDES}
@@ -144,10 +149,11 @@ export default function OnboardingScreen() {
         initialNumToRender={SLIDES.length}
         keyExtractor={(item) => item.id}
         onMomentumScrollEnd={handleMomentumEnd}
+        onScroll={handleScroll}
         pagingEnabled
+        scrollEventThrottle={16}
         renderItem={({ item }) => (
           <View style={[styles.slide, { height, width }]}>
-            <SkiaOnboardingBackground height={height} variant={item.variant} width={width} />
             <SlideItem
               activeIndex={activeIndex}
               item={item}
