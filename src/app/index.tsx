@@ -1,98 +1,263 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { FontAwesome } from '@expo/vector-icons';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  FlatList,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { SkiaOnboardingBackground } from '@/components/onboarding/skia-onboarding-background';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+type Slide = {
+  description: string;
+  id: string;
+  title: string;
+  variant: number;
+};
+
+const SLIDES: Slide[] = [
+  {
+    id: '01',
+    title: 'Enable Efficient\nTeamwork',
+    description: 'Create a culture of clarity, creativity,\nand connection across every project.',
+    variant: 0,
+  },
+  {
+    id: '02',
+    title: 'Organize Work\nWith Clarity',
+    description: 'Track priorities, reduce noise,\nand keep your team focused on outcomes.',
+    variant: 1,
+  },
+  {
+    id: '03',
+    title: 'Ship Faster\nTogether',
+    description: 'Coordinate across design, product,\nand engineering in one clear flow.',
+    variant: 2,
+  },
+];
+
+type PaginationProps = {
+  activeIndex: number;
+  total: number;
+};
+
+function Pagination({ activeIndex, total }: PaginationProps) {
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <View style={styles.paginationRow}>
+      {Array.from({ length: total }).map((_, index) => (
+        <View
+          key={index}
+          style={[styles.paginationSegment, activeIndex === index && styles.paginationSegmentActive]}
+        />
+      ))}
+    </View>
   );
 }
 
-export default function HomeScreen() {
+type SlideItemProps = {
+  activeIndex: number;
+  item: Slide;
+  onPrimaryPress: () => void;
+  onSkipPress: () => void;
+  totalSlides: number;
+};
+
+function SlideItem({ activeIndex, item, onPrimaryPress, onSkipPress, totalSlides }: SlideItemProps) {
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView style={styles.safeArea}>
+      <Pagination activeIndex={activeIndex} total={totalSlides} />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      <View style={styles.content}>
+        <View style={styles.badge}>
+          <Text style={styles.badgeGlyph}>W</Text>
+        </View>
+        <Text style={styles.badgeLabel}>WORK SPACE</Text>
+        <Text style={styles.title}>{item.title}</Text>
+        <Text style={styles.description}>{item.description}</Text>
+      </View>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+      <View style={styles.actionContainer}>
+        <Pressable onPress={onPrimaryPress} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+          <FontAwesome name="google" size={16} color="#171717" />
+          <Text style={styles.primaryButtonLabel}>Continue With Google</Text>
+        </Pressable>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        <Pressable
+          onPress={onSkipPress}
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
+          <Text style={styles.secondaryButtonLabel}>{activeIndex === totalSlides - 1 ? 'Restart' : 'Skip'}</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+export default function OnboardingScreen() {
+  const { height, width } = useWindowDimensions();
+  const flatListRef = useRef<FlatList<Slide>>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const lastSlide = SLIDES.length - 1;
+
+  const scrollToIndex = useCallback((index: number) => {
+    flatListRef.current?.scrollToIndex({ animated: true, index });
+  }, []);
+
+  const handleMomentumEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const offsetX = event.nativeEvent.contentOffset.x;
+      const nextIndex = Math.round(offsetX / width);
+      const safeIndex = Math.max(0, Math.min(lastSlide, nextIndex));
+      setActiveIndex(safeIndex);
+    },
+    [lastSlide, width]
+  );
+
+  const handlePrimaryPress = useCallback(() => {
+    if (activeIndex < lastSlide) {
+      scrollToIndex(activeIndex + 1);
+      return;
+    }
+    scrollToIndex(0);
+  }, [activeIndex, lastSlide, scrollToIndex]);
+
+  const handleSkipPress = useCallback(() => {
+    if (activeIndex === lastSlide) {
+      scrollToIndex(0);
+      return;
+    }
+    scrollToIndex(lastSlide);
+  }, [activeIndex, lastSlide, scrollToIndex]);
+
+  return (
+    <View style={styles.container}>
+      <FlatList
+        ref={flatListRef}
+        data={SLIDES}
+        getItemLayout={(_, index) => ({ index, length: width, offset: width * index })}
+        horizontal
+        initialNumToRender={SLIDES.length}
+        keyExtractor={(item) => item.id}
+        onMomentumScrollEnd={handleMomentumEnd}
+        pagingEnabled
+        renderItem={({ item }) => (
+          <View style={[styles.slide, { height, width }]}>
+            <SkiaOnboardingBackground height={height} variant={item.variant} width={width} />
+            <SlideItem
+              activeIndex={activeIndex}
+              item={item}
+              onPrimaryPress={handlePrimaryPress}
+              onSkipPress={handleSkipPress}
+              totalSlides={SLIDES.length}
+            />
+          </View>
+        )}
+        showsHorizontalScrollIndicator={false}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  actionContainer: {
+    gap: 12,
+    paddingBottom: 12,
+  },
+  badge: {
+    alignItems: 'center',
+    borderColor: 'rgba(255,255,255,0.45)',
+    borderRadius: 8,
+    borderWidth: 1,
+    height: 24,
     justifyContent: 'center',
+    width: 24,
+  },
+  badgeGlyph: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    lineHeight: 14,
+  },
+  badgeLabel: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    marginTop: 14,
+  },
+  container: {
+    backgroundColor: '#260600',
+    flex: 1,
+  },
+  content: {
+    marginTop: 'auto',
+    paddingBottom: 16,
+  },
+  description: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 18,
+    lineHeight: 24,
+    marginTop: 10,
+  },
+  paginationRow: {
     flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+  },
+  paginationSegment: {
+    backgroundColor: 'rgba(255,255,255,0.35)',
+    borderRadius: 999,
+    height: 3,
+    width: 72,
+  },
+  paginationSegmentActive: {
+    backgroundColor: '#FFFFFF',
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  primaryButton: {
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
+    flexDirection: 'row',
+    gap: 10,
+    height: 50,
+    justifyContent: 'center',
+  },
+  primaryButtonLabel: {
+    color: '#171717',
+    fontSize: 16,
+    fontWeight: '600',
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    paddingHorizontal: 24,
   },
-  heroSection: {
+  secondaryButton: {
     alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 999,
+    height: 44,
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  },
+  secondaryButtonLabel: {
+    color: '#F3EDE8',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  slide: {
+    overflow: 'hidden',
   },
   title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+    color: '#FFFFFF',
+    fontSize: 48,
+    fontWeight: '500',
+    lineHeight: 54,
+    marginTop: 14,
   },
 });
